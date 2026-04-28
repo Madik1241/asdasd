@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Система проверки задач</title>
+    <style>
+        :root { --bg: #1e1e1e; --panel: #252526; --accent: #007acc; --text: #cccccc; --success: #4caf50; --error: #f44336; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 20px; }
+        .app-card { width: 100%; max-width: 800px; background: var(--panel); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); overflow: hidden; border: 1px solid #333; }
+        .header { background: var(--accent); color: white; padding: 20px; text-align: center; }
+        .content { padding: 25px; }
+        
+        .task-select { width: 100%; padding: 12px; background: #333; color: white; border: 1px solid #444; border-radius: 6px; margin-bottom: 20px; outline: none; }
+        .task-info { background: #2d2d2d; padding: 15px; border-left: 4px solid var(--accent); margin-bottom: 20px; border-radius: 4px; }
+        
+        .code-area { position: relative; margin-bottom: 20px; }
+        textarea { width: 100%; height: 250px; background: #1a1a1a; color: #9cdcfe; border: 1px solid #444; border-radius: 8px; padding: 15px; font-family: 'Consolas', monospace; font-size: 14px; resize: vertical; outline: none; }
+        
+        .btn-check { width: 100%; padding: 15px; background: var(--accent); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-check:hover { background: #005f9e; transform: translateY(-2px); }
+        .btn-check:active { transform: translateY(0); }
+
+        #result-panel { margin-top: 25px; display: none; }
+        .test-row { display: flex; align-items: center; justify-content: space-between; padding: 12px; background: #333; margin-bottom: 8px; border-radius: 6px; border-left: 5px solid transparent; }
+        .test-row.pass { border-left-color: var(--success); }
+        .test-row.fail { border-left-color: var(--error); }
+        .test-status { font-weight: bold; }
+        .pass-text { color: var(--success); }
+        .fail-text { color: var(--error); }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <div class="header">
+        <h1>Проверка практических работ</h1>
+    </div>
+    
+    <div class="content">
+        <label>Выберите задачу:</label>
+        <select id="taskPicker" class="task-select" onchange="updateTaskInfo()">
+            <option value="sum">Задача 1: Сумма двух чисел</option>
+            <option value="max">Задача 2: Поиск максимума из двух</option>
+            <option value="even">Задача 3: Проверка на четность (True/False)</option>
+        </select>
+
+        <div id="taskDesc" class="task-info"></div>
+
+        <div class="code-area">
+            <label>Ваш JavaScript код:</label>
+            <textarea id="editor" spellcheck="false">function solution(a, b) {
+    // Пишите ваш код здесь
+    return a + b;
+}</textarea>
+        </div>
+
+        <button class="btn-check" onclick="startTest()">Запустить проверку</button>
+
+        <div id="result-panel">
+            <h3>Результаты тестирования:</h3>
+            <div id="testLogs"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // База данных заданий
+    const database = {
+        sum: {
+            desc: "Напишите функцию <b>solution(a, b)</b>, которая возвращает сумму чисел a и b.",
+            tests: [
+                { in: [5, 5], out: 10 },
+                { in: [100, 25], out: 125 },
+                { in: [-1, 1], out: 0 }
+            ]
+        },
+        max: {
+            desc: "Напишите функцию <b>solution(a, b)</b>, которая возвращает большее из двух чисел.",
+            tests: [
+                { in: [10, 20], out: 20 },
+                { in: [5, 2], out: 5 },
+                { in: [-10, -5], out: -5 }
+            ]
+        },
+        even: {
+            desc: "Напишите функцию <b>solution(n)</b>, которая возвращает <b>true</b>, если число четное, и <b>false</b>, если нечетное.",
+            tests: [
+                { in: [4], out: true },
+                { in: [7], out: false },
+                { in: [0], out: true }
+            ]
+        }
+    };
+
+    function updateTaskInfo() {
+        const taskId = document.getElementById('taskPicker').value;
+        document.getElementById('taskDesc').innerHTML = database[taskId].desc;
+        document.getElementById('result-panel').style.display = 'none';
+    }
+
+    function startTest() {
+        const taskId = document.getElementById('taskPicker').value;
+        const code = document.getElementById('editor').value;
+        const logsContainer = document.getElementById('testLogs');
+        const currentTask = database[taskId];
+        
+        document.getElementById('result-panel').style.display = 'block';
+        logsContainer.innerHTML = "";
+
+        try {
+            // Динамическое создание функции
+            const userFunc = new Function('...args', code + "\n return solution(...args);");
+            
+            let allPassed = true;
+
+            currentTask.tests.forEach((test, i) => {
+                const result = userFunc(...test.in);
+                const isCorrect = JSON.stringify(result) === JSON.stringify(test.out);
+                
+                const row = document.createElement('div');
+                row.className = `test-row ${isCorrect ? 'pass' : 'fail'}`;
+                
+                row.innerHTML = `
+                    <span>Тест ${i + 1} (Ввод: ${JSON.stringify(test.in)})</span>
+                    <span class="test-status ${isCorrect ? 'pass-text' : 'fail-text'}">
+                        ${isCorrect ? '✅ Пройден' : '❌ Ошибка'}
+                    </span>
+                `;
+                logsContainer.appendChild(row);
+                if (!isCorrect) allPassed = false;
+            });
+
+            if (allPassed) {
+                alert("Поздравляю! Все тесты пройдены успешно.");
+            }
+
+        } catch (err) {
+            logsContainer.innerHTML = `<div style="color: var(--error)"><b>Ошибка выполнения:</b> ${err.message}</div>`;
+        }
+    }
+
+    // Инициализация при загрузке
+    updateTaskInfo();
+</script>
+
+</body>
+</html>
